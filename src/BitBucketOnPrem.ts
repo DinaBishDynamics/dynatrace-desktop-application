@@ -11,14 +11,20 @@ const isNode = () => !(typeof window !== "undefined" && window !== null);
 const fetch = isNode() ? nodeFetch : window.fetch;
 const store = getStoreSafe();
 
+const diagLog = (msg: string, data?: object) => {
+    const line = data ? `[diag] ${msg} ${JSON.stringify(data)}` : `[diag] ${msg}`;
+    console.log(line);
+    logger.info(line);
+};
+
 const checkDnsResolution = async (urlString: string): Promise<void> => {
     try {
         const hostname = new URL(urlString).hostname;
-        logger.info(`[diag] DNS lookup for ${hostname}...`);
+        diagLog(`DNS lookup for ${hostname}...`);
         const addresses = await dns.promises.resolve(hostname);
-        logger.info(`[diag] DNS resolved ${hostname}`, { addresses });
+        diagLog(`DNS resolved ${hostname}`, { addresses });
     } catch (e) {
-        logger.error(`[diag] DNS resolution FAILED`, { url: urlString, error: String(e) });
+        diagLog(`DNS resolution FAILED`, { url: urlString, error: String(e) });
     }
 };
 
@@ -160,13 +166,13 @@ const fetchAllPages = async (
                     Authorization: `Bearer ${accessToken}`
                 }
             });
-            logger.info(`[diag] fetchAllPages response`, { url: fetchUrl, status: res.status, ok: res.ok });
+            diagLog(`fetchAllPages response`, { url: fetchUrl, status: res.status, ok: res.ok });
             const pageBody: any = await res.json();
             if (Array.isArray(pageBody.values)) {
                 results = _.concat(results, pageBody.values);
             } else {
                 const bodySnippet = JSON.stringify(pageBody).slice(0, 500);
-                logger.error("[diag] Bitbucket OnPrem paginated request returned an unexpected value", {
+                diagLog(`Bitbucket OnPrem paginated request returned an unexpected value`, {
                     status: res.status, ok: res.ok, fetchUrl, badValues: pageBody.values, bodySnippet
                 });
                 notify("Bitbucket OnPrem paginated request returned an unexpected value", { metaData: {
@@ -183,9 +189,7 @@ const fetchAllPages = async (
         }
         return results;
     } catch (e) {
-        logger.error("[diag] Failed to get bitbucket on prem paginated result", {
-            error: String(e), url
-        });
+        diagLog(`Failed to get bitbucket on prem paginated result`, { error: String(e), url });
         notify(e);
         return [];
     }
@@ -456,7 +460,7 @@ export const getCommitsForRepoFromBitbucket = async ({url, accessToken, projectK
 };
 
 export const getBranchesForRepoFromBitbucket = async ({url, accessToken, projectKey, repoName}: BitbucketOnPrem) => {
-    logger.info("[diag] getBranchesForRepoFromBitbucket called", {url, projectKey, repoName});
+    diagLog(`getBranchesForRepoFromBitbucket called`, {url, projectKey, repoName});
     await checkDnsResolution(url);
     const branchesQuery = UrlAssembler(url).template("/rest/api/1.0/projects/:projectKey/repos/:repoName/branches").param({
         projectKey,
@@ -465,7 +469,7 @@ export const getBranchesForRepoFromBitbucket = async ({url, accessToken, project
     const branches: string[] = await fetchAllPages({
         url: branchesQuery, accessToken, maxPageSize: MAX_PAGE_SIZES.BRANCHES, hasQueryParams: false
     });
-    logger.info("[diag] Finished getting branches for repo", {url, projectKey, repoName, branchCount: branches.length});
+    diagLog(`Finished getting branches for repo`, {url, projectKey, repoName, branchCount: branches.length});
     return branches;
 };
 
