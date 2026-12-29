@@ -10,7 +10,7 @@ orbs:
 jobs:
   publish:
     macos:
-      xcode: "26.3.0"
+      xcode: "26.6.0"
     resource_class: m4pro.medium
     steps:
       - run:
@@ -27,16 +27,17 @@ jobs:
           name: Install Wine
           command: |
             # wine is required to sign windows executables
-            brew update
-            brew install --cask xquartz
-            brew install --cask wine-stable
-      - run:
-          name: Install gcloud sdk
-          command: |
-            # install gcloud sdk
-            curl -fsSL https://dl.google.com/dl/cloudsdk/channels/rapid/google-cloud-sdk.zip --output /Users/distiller/google-cloud-sdk.zip
-            unzip /Users/distiller/google-cloud-sdk.zip
-
+            # homebrew/cask's wine-stable was disabled, so install a pinned, checksum-verified build
+            # from https://github.com/Gcenx/macOS_Wine_builds. To upgrade, bump both values below.
+            WINE_VERSION="11.0_1"
+            WINE_SHA256="b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388"            
+            curl -fsSL "https://github.com/Gcenx/macOS_Wine_builds/releases/download/${WINE_VERSION}/wine-stable-${WINE_VERSION}-macos-x64.tar.xz" -o /tmp/wine-stable.tar.xz
+            echo "${WINE_SHA256}  /tmp/wine-stable.tar.xz" | shasum -a 256 -c -
+            mkdir -p "$HOME/wine"
+            tar -xf /tmp/wine-stable.tar.xz -C "$HOME/wine"
+            echo 'export PATH="$HOME/wine/Wine Stable.app/Contents/Resources/wine/bin:$PATH"' >> "$BASH_ENV"
+            source "$BASH_ENV"
+            wine --version
       - run:
           name: Install Dependencies
           command: |
@@ -53,12 +54,6 @@ jobs:
       - run: 
           name: Build & Sign
           command: |
-            # Save gcloud credentials service account and authenticate
-            bash google-cloud-sdk/install.sh --rc-path=/Users/distiller/.bashrc --usage-reporting=false --path-update=true --command-completion=true --install-python=true --quiet
-            source ~/.bashrc
-            echo $GOOGLE_SERVICE_ACCOUNT_KEY_BASE64 | base64 --decode > gcloud_service_account.json
-            export GOOGLE_APPLICATION_CREDENTIALS=gcloud_service_account.json
-            gcloud auth activate-service-account --key-file=$GOOGLE_APPLICATION_CREDENTIALS
             # Make sure mac signing and certs are defined and trusted
             mkdir certificates
             echo $NEW_CSC_LINK | base64 --decode > certificates/mac_cert.p12
@@ -73,24 +68,13 @@ jobs:
             export WINDOWS_EV_CERTIFICATE_PATH=dynatrace.crt          
             # package code for every distribution (mac, win, linux) and publish as github release
             yarn run build-packages-all-distributions
-      - run:
-          name: Publish
-          command: |
-            #Save gcloud credentials service account and authenticate
-            bash google-cloud-sdk/install.sh --rc-path=/Users/distiller/.bashrc --usage-reporting=false --path-update=true --command-completion=true --install-python=true --quiet
-            source ~/.bashrc
-            echo $GOOGLE_SERVICE_ACCOUNT_KEY_BASE64 | base64 --decode > gcloud_service_account.json
-            export GOOGLE_APPLICATION_CREDENTIALS=gcloud_service_account.json
-            gcloud auth activate-service-account --key-file=$GOOGLE_APPLICATION_CREDENTIALS
-            # publish in google storage bucket (additionally to electronbuild-publisher)
-            bash upload_release_to_gs.sh
       - save_cache:
           key: homebrew-cache-{{ arch }}-{{ .Environment.CACHE_VERSION }}-{{ checksum ".circleci/config.yml" }}
           paths:
             - /usr/local/Homebrew
   version_validation:
     macos:
-      xcode: "26.3.0"
+      xcode: "26.6.0"
     resource_class: m4pro.medium
     steps:
       - run:
