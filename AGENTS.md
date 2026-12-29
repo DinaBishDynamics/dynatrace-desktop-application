@@ -80,7 +80,7 @@ If you change the regex or skip the `isapprefallowed` round-trip you are widenin
 - `electron-builder` config lives in the `build` key of root `package.json`. App ID is still `com.rookout.dynatrace-desktop-application` and the `publish` provider is `github` owner `rookout` — these are stable, don't rename casually.
 - macOS notarization: `afterSignHook.mjs` runs `@electron/notarize` if `APPLE_DEV_USER` / `APPLE_DEV_PASSWORD` / `appleTeamId` are set; otherwise it logs and returns (so local builds don't fail).
 - Windows signing: `sign_windows.mjs` shells out to `jsign.jar` against a Google HSM key (`GOOGLE_HSM_KEY_ID`, `WINDOWS_EV_CERTIFICATE_PATH`); skipped locally when those env vars are unset.
-- CircleCI (`.circleci/config.yml`) is the only release pipeline — runs on a macOS executor with Wine + gcloud + jsign, signs all three platforms in a single job, publishes to GitHub releases and `gs://get.rookout.com/dynatrace-desktop-application/`.
+- CircleCI (`.circleci/config.yml`) is the only release pipeline — runs on a macOS executor with Wine + jsign, signs all three platforms in a single job, and publishes to GitHub releases.
 
 ## Conventions worth knowing
 
